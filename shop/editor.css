@@ -31,6 +31,7 @@
 /* Tekst-editor (gravert tekst, f.eks. vinåpner) */
 .tekst-editor .te-preview { position: relative; border-radius: 6px; overflow: hidden; background: #eee; }
 .tekst-editor .te-canvas { display: block; width: 100%; height: auto; }
+.svg-eksport .te-canvas { display: block; width: 100%; height: auto; }
 .tekst-editor .te-badge { position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,.6); color: #fff; font-size: 12px; padding: 3px 8px; border-radius: 4px; }
 .tekst-editor .te-inputrow { display: flex; gap: 8px; align-items: stretch; margin-top: 4px; }
 .tekst-editor .te-inputrow input { margin-top: 0; flex: 1; }
@@ -66,6 +67,24 @@
 .dapstavle-editor .dt-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .dapstavle-editor .dt-pair .fe-field { margin: 4px 0; }
 .dapstavle-editor .dt-chips .fe-chip { flex: 1 1 40%; min-width: 0; font-size: 14px; padding: 7px 6px; }
+
+/* Evighetstegn */
+.evighet-editor .ev-busy { left: auto; right: 8px; }
+.evighet-editor .ev-busy[hidden], .evighet-editor .te-badge[hidden] { display: none; }
+.evighet-editor .ev-sub { display: block; margin-top: 4px; font-size: .95em; }
+.evighet-editor .ev-check { display: flex; align-items: center; gap: 8px; margin: 10px 0; font-size: .95em; cursor: pointer; }
+.evighet-editor .ev-check input { width: 20px; height: 20px; margin: 0; }
+.evighet-editor .ev-small { font-size: .85em; color: var(--fe-muted); }
+.evighet-editor .ev-status { min-height: 1.4em; color: #222; }
+.evighet-editor .te-fonts .fe-chip { font-size: 20px; }
+
+/* Evighetstegn med hjerte (gravert) */
+.evighet2-editor .ev2-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.evighet2-editor .ev2-pair .fe-field { margin: 4px 0; }
+.evighet2-editor .te-badge[hidden] { display: none; }
+.evighet2-editor .ev-status { min-height: 1.2em; color: #222; }
+.evighet2-editor .te-fonts .fe-chip { font-size: 20px; }
+
 /* Studio-kant: indikator mens bakgrunnen fjernes */
 .flis-editor .fe-busy { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; background: rgba(0,0,0,.78); color: #fff; padding: 8px 14px; border-radius: 20px; font-size: 14px; white-space: nowrap; z-index: 2; }
 .flis-editor .fe-busy .bf-spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: bf-spin 1s linear infinite; }

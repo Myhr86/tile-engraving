@@ -121,7 +121,12 @@ for key, heading, intro, link in [
      "<p>Last opp et familiebilde eller portrett, plasser det i ruten og legg gjerne til et navn. Bildet kan dekke hele flisen, eller få en myk mørk kant. Vi graverer det på en 20 × 20 cm keramisk flis.</p>",
      "Last opp familiebildet ditt ↓"),
 ]:
-    with open(f"shopify/templates/product.flis-{key}.json", "w") as f:
+    path = f"shopify/templates/product.flis-{key}.json"
+    # Malene som er tilpasset i Shopify sin tema-editor (starter med Shopify sin kommentar)
+    # er fasiten og skal ikke overskrives av dette skriptet.
+    if os.path.exists(path) and open(path).read().startswith("/*"):
+        continue
+    with open(path, "w") as f:
         json.dump(template(key, heading, intro, link), f, ensure_ascii=False, indent=2)
 print("ok")
 with open("shopify/templates/product.familietre.json", "w") as f:
