@@ -14,8 +14,10 @@
 // bildetjenesten) og blir helt sort. `studio: true` gir kunden studio-valget. `ui` er tekstene kunden ser i editoren.
 // Bildet til kunden "tvinges" mot denne fordelingen med histogram-matching.
 window.PRESETS = {
+  // Nøkkelen heter fortsatt «hund» (brukes i oppskrifter på gamle ordrer), men flisen
+  // selges som kjæledyrflis: hund, katt og andre dyr.
   hund: {
-    label: 'Hund',
+    label: 'Kjæledyr',
     target: [0, 2, 10, 21, 33, 47, 61, 76, 91, 107, 124, 142, 160, 179, 200, 223, 255],
     params: {
       bgMode: 'vignette', vignetteSize: 0.92, vignetteFeather: 0.35,
@@ -29,7 +31,7 @@ window.PRESETS = {
     text: { position: 'bottom', font: 'playfair', size: 0.11, ornament: true, shade: 0.85 },
     edge: 'soft',
     studio: true,
-    ui: { upload: 'Last opp bilde av hunden', nameHeading: 'Navn på hunden (valgfritt)', name: 'f.eks. Bella', sub: 'f.eks. 2014 – 2026' },
+    ui: { upload: 'Last opp bilde av kjæledyret', nameHeading: 'Navn på kjæledyret (valgfritt)', name: 'f.eks. Bella eller Mons', sub: 'f.eks. 2014 – 2026' },
   },
   hytte: {
     label: 'Hytte',

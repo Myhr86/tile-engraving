@@ -227,7 +227,7 @@
                 "flis_link": {
                   "type": "button",
                   "settings": {
-                    "label": "Last opp bilde av hunden din ↓",
+                    "label": "Last opp bilde av kjæledyret ditt ↓",
                     "link": "#lag-flis",
                     "style_class": "button",
                     "width": "custom",
@@ -324,8 +324,8 @@
       "type": "flis-editor",
       "settings": {
         "preset": "hund",
-        "heading": "Lag flisen med din hund",
-        "intro": "<p>Last opp et bilde av hunden, plasser det i ruten og legg gjerne til navnet. Velg gjerne «Studio – sort bakgrunn», så fjerner vi bakgrunnen og hunden får hele fokuset. Vi graverer det på en 20 × 20 cm keramisk flis.</p>",
+        "heading": "Lag flisen med kjæledyret ditt",
+        "intro": "<p>Last opp et bilde av hunden, katten eller et annet kjæledyr, plasser det i ruten og legg gjerne til navnet. Velg gjerne «Studio – sort bakgrunn», så fjerner vi bakgrunnen og dyret får hele fokuset. Vi graverer det på en 20 × 20 cm keramisk flis.</p>",
         "api_url": "https://bilflis.zarfox86.workers.dev",
         "padding_top": 36,
         "padding_bottom": 60

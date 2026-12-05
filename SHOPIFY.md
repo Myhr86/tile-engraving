@@ -136,3 +136,9 @@ node tools/build-shopify.mjs
 * På ordren står *Kant: Studio – sort bakgrunn*, og bildet uten bakgrunn følger med som **_Utklipp** (PNG). Åpne bestillingen i admin-verktøyet og velg _Utklipp i stedet for originalbildet, så blir graveringen lik forhåndsvisningen.
 * Malene `product.flis-hund.json` og `product.flis-familie.json` er hentet fra temaet (de er tilpasset i tema-editoren) og er fasiten. `make-templates.py` lar dem være.
 * Temaet **«Vessel – studio-flis (sort bakgrunn)»** (ikke publisert) har den nye editoren. Bildetjenesten i Cloudflare må oppdateres med den nye koden (`worker/bilflis/src/index.js`) før studio-valget virker.
+
+## Kjæledyrflis (tidligere Hundeflis)
+
+* «Hundeflis med eget bilde» heter nå **«Kjæledyrflis med eget bilde – hund og katt, lasergravert flis med ramme»**, med adressen `/products/kjaeledyrflis-med-eget-bilde`. Den gamle adressen sendes videre automatisk.
+* Bilde nummer to er katten Mons i studio-stil i ramme (laget med `tools/make-mockup.py` fra HYTTA-fotoet i 1506 × 2000).
+* Forhåndsinnstillingen heter fortsatt `hund` i koden (oppskrifter på gamle ordrer), men vises som «Kjæledyr». Tekstene i editoren og malen sier kjæledyr, hund og katt.
