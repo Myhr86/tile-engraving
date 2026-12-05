@@ -128,3 +128,11 @@ node tools/build-shopify.mjs
 * Tavlen er tegnet som vektorer i `js/dapstavle.js`, etter produktbildet. Tavlen er **130 × 170 mm** (`PLATE`). Oppsettet er tegnet i et designrom på 200 × 230 og skaleres likt i begge retninger, mens radene flyttes for å fylle høyden. Skriftene er Roboto Slab (navn) og Roboto Condensed (resten).
 * På ordren står *Navn*, *Født* (f.eks. «Fredag 26.04.2024 kl. 09:15»), *Vekt*, *Lengde*, *Tekst i boksen*, *Tekst i banneret*, *Forhåndsvisning*, *_Oppskrift* og **_SVG-fil** (hele tavlen i mm, med rød hårstrek for omrisset).
 * Temaet **«Vessel – dåpstavle-editor»** (ikke publisert) har seksjonen, editoren og malen.
+
+## Studio-flis: sort bakgrunn (bakgrunnen fjernes)
+
+* Hunde- og familieflisen har et tredje kantvalg: **«Studio – sort bakgrunn»**. Bakgrunnen fjernes med **BiRefNet hos fal.ai** via bildetjenesten (`POST /cutout` i `worker/bilflis`, secret `FAL_KEY`), dyret eller personene rammes inn automatisk, og alt rundt blir helt sort.
+* Det koster noen øre per bilde. Egen kvote: 20 per kunde og 400 totalt per døgn (`MAX_CUTOUT_PER_IP`, `MAX_CUTOUT_PER_DAY`).
+* På ordren står *Kant: Studio – sort bakgrunn*, og bildet uten bakgrunn følger med som **_Utklipp** (PNG). Åpne bestillingen i admin-verktøyet og velg _Utklipp i stedet for originalbildet, så blir graveringen lik forhåndsvisningen.
+* Malene `product.flis-hund.json` og `product.flis-familie.json` er hentet fra temaet (de er tilpasset i tema-editoren) og er fasiten. `make-templates.py` lar dem være.
+* Temaet **«Vessel – studio-flis (sort bakgrunn)»** (ikke publisert) har den nye editoren. Bildetjenesten i Cloudflare må oppdateres med den nye koden (`worker/bilflis/src/index.js`) før studio-valget virker.
