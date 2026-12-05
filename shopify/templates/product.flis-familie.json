@@ -329,6 +329,7 @@
         "preset": "familie",
         "heading": "Lag flisen med familien din",
         "intro": "<p>Last opp et familiebilde eller portrett, plasser det i ruten og legg gjerne til et navn. Bildet kan dekke hele flisen, eller få en myk mørk kant. Vi graverer det på en 20 × 20 cm keramisk flis.</p>",
+        "api_url": "https://bilflis.zarfox86.workers.dev",
         "padding_top": 36,
         "padding_bottom": 60
       }

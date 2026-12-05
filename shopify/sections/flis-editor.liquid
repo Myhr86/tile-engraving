@@ -34,6 +34,7 @@
       data-preset="{{ section.settings.preset }}"
       data-variants="{{ variants_json | strip | escape }}"
       data-cart-url="{{ routes.cart_url }}"
+      data-api="{{ section.settings.api_url | escape }}"
     ><p style="text-align:center; padding:40px 0; opacity:.7;">Laster bildeverktøyet …</p></div>
   {%- endif -%}
 </div>
@@ -62,6 +63,7 @@
       "id": "product",
       "label": "Produkt (bare nødvendig hvis seksjonen ikke ligger på en produktside)"
     },
+    { "type": "text", "id": "api_url", "label": "Adresse til bildetjenesten (gir valget «Studio – sort bakgrunn»)", "info": "F.eks. https://bilflis.dittnavn.workers.dev. Tom = ingen studio-variant." },
     { "type": "text", "id": "heading", "label": "Overskrift", "default": "Lag din egen flis" },
     {
       "type": "richtext",

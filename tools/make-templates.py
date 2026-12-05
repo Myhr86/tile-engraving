@@ -1,6 +1,7 @@
 # Lager produktmalene templates/product.flis-hund.json og product.flis-hytte.json
 # for Vessel-temaet (Horizon-struktur), basert på butikkens vanlige produktmal.
 import json, os
+API_URL = "https://bilflis.zarfox86.workers.dev"
 pad0 = {"padding-block-start": 0, "padding-block-end": 0, "padding-inline-start": 0, "padding-inline-end": 0}
 group_base = {
     "vertical_on_mobile": True, "align_baseline": False, "width": "fill", "custom_width": 100,
@@ -74,6 +75,8 @@ def template(preset, heading, intro, link):
                        "padding-block-start": 0, "padding-block-end": 20},
         },
         "flis_editor": {"type": "flis-editor", "settings": {"preset": preset, "heading": heading, "intro": intro,
+                        # Bildetjenesten gir studio-valget (bakgrunnen fjernes) på hund og familie
+                        **({"api_url": API_URL} if preset in ("hund", "familie") else {}),
                         "padding_top": 36, "padding_bottom": 60}},
       },
       "order": ["main", "flis_editor"],
@@ -157,7 +160,7 @@ def bilflis_template(heading, intro, link, api_url=""):
 with open("shopify/templates/product.bilflis.json", "w") as f:
     json.dump(bilflis_template("Lag din bilflis",
         "<p>Velg stil og last opp et bilde av bilen din. Vi setter bilen inn i bildet, og du ser resultatet før du bestiller.</p>",
-        "Lag din bilflis ↓", "https://bilflis.zarfox86.workers.dev"), f, ensure_ascii=False, indent=2)
+        "Lag din bilflis ↓", API_URL), f, ensure_ascii=False, indent=2)
 
 def dapstavle_template(heading, intro, link):
     """Produktmal med dåpstavle-editoren."""

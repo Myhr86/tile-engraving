@@ -7,7 +7,8 @@
 //   - Familie / portrett: samme kurve og innstillinger som Hytte (testet på familiebilde)
 //
 // `edge` er standard kant i nettbutikk-editoren: 'soft' = myk mørk kant (vignett),
-// 'full' = bildet dekker hele flisen. `ui` er tekstene kunden ser i editoren.
+// 'full' = bildet dekker hele flisen, 'studio' = bakgrunnen fjernes (BiRefNet via
+// bildetjenesten) og blir helt sort. `studio: true` gir kunden studio-valget. `ui` er tekstene kunden ser i editoren.
 // Bildet til kunden "tvinges" mot denne fordelingen med histogram-matching.
 window.PRESETS = {
   hund: {
@@ -24,6 +25,7 @@ window.PRESETS = {
     // Standard tekstoppsett: navnet under hunden, i klassisk serif.
     text: { position: 'bottom', font: 'playfair', size: 0.11, ornament: true, shade: 0.85 },
     edge: 'soft',
+    studio: true,
     ui: { upload: 'Last opp bilde av hunden', nameHeading: 'Navn på hunden (valgfritt)', name: 'f.eks. Bella', sub: 'f.eks. 2014 – 2026' },
   },
   hytte: {
@@ -56,13 +58,16 @@ window.PRESETS = {
     // Standard: bildet over hele flisen, og navnet under i håndskrift.
     text: { position: 'bottom', font: 'script', size: 0.1, ornament: true, shade: 0.9 },
     edge: 'full',
+    studio: true,
     ui: { upload: 'Last opp familiebilde eller portrett', nameHeading: 'Navn eller tekst (valgfritt)', name: 'f.eks. Familien Myhr', sub: 'f.eks. Sommeren 2026' },
   },
 };
 
-// Kant: 'full' betyr ingen vignett, bildet dekker hele flisen.
+// Kant: 'full' betyr ingen vignett, bildet dekker hele flisen. 'studio' har heller
+// ingen vignett: bildet er allerede uten bakgrunn (gjennomsiktig = sort lakk).
 window.presetParams = function (preset, edge) {
   const p = { ...preset.params };
-  if ((edge || preset.edge) === 'full') p.bgMode = 'none';
+  const e = edge || preset.edge;
+  if (e === 'full' || e === 'studio') p.bgMode = 'none';
   return p;
 };

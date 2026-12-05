@@ -20,5 +20,10 @@ MAX_PER_DAY = "60"    # forsøk totalt per døgn (kostnadstak)
 STYLE_URL_STIL1 = "https://cdn.shopify.com/s/files/1/0725/2154/7833/files/bilflis-stil1.png?v=1794327800"
 STYLE_URL_STIL2 = "https://cdn.shopify.com/s/files/1/0725/2154/7833/files/bilflis-stil2.png?v=1794327801"
 
-# API-nøkkelen legges inn som hemmelighet, aldri her:
-#   npx wrangler secret put OPENAI_API_KEY
+# Kvote for bakgrunnsfjerning (studio-varianten), valgfritt:
+# MAX_CUTOUT_PER_IP = "20"
+# MAX_CUTOUT_PER_DAY = "400"
+
+# API-nøklene legges inn som hemmeligheter, aldri her:
+#   npx wrangler secret put OPENAI_API_KEY   (bilflis)
+#   npx wrangler secret put FAL_KEY          (bakgrunnsfjerning, fal.ai BiRefNet)

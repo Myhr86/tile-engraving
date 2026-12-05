@@ -66,3 +66,7 @@
 .dapstavle-editor .dt-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .dapstavle-editor .dt-pair .fe-field { margin: 4px 0; }
 .dapstavle-editor .dt-chips .fe-chip { flex: 1 1 40%; min-width: 0; font-size: 14px; padding: 7px 6px; }
+/* Studio-kant: indikator mens bakgrunnen fjernes */
+.flis-editor .fe-busy { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; background: rgba(0,0,0,.78); color: #fff; padding: 8px 14px; border-radius: 20px; font-size: 14px; white-space: nowrap; z-index: 2; }
+.flis-editor .fe-busy .bf-spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: bf-spin 1s linear infinite; }
+.flis-editor .fe-chip:disabled { opacity: .55; cursor: wait; }

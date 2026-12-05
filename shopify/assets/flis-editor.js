@@ -10,7 +10,8 @@
 //   - Familie / portrett: samme kurve og innstillinger som Hytte (testet på familiebilde)
 //
 // `edge` er standard kant i nettbutikk-editoren: 'soft' = myk mørk kant (vignett),
-// 'full' = bildet dekker hele flisen. `ui` er tekstene kunden ser i editoren.
+// 'full' = bildet dekker hele flisen, 'studio' = bakgrunnen fjernes (BiRefNet via
+// bildetjenesten) og blir helt sort. `studio: true` gir kunden studio-valget. `ui` er tekstene kunden ser i editoren.
 // Bildet til kunden "tvinges" mot denne fordelingen med histogram-matching.
 window.PRESETS = {
   hund: {
@@ -27,6 +28,7 @@ window.PRESETS = {
     // Standard tekstoppsett: navnet under hunden, i klassisk serif.
     text: { position: 'bottom', font: 'playfair', size: 0.11, ornament: true, shade: 0.85 },
     edge: 'soft',
+    studio: true,
     ui: { upload: 'Last opp bilde av hunden', nameHeading: 'Navn på hunden (valgfritt)', name: 'f.eks. Bella', sub: 'f.eks. 2014 – 2026' },
   },
   hytte: {
@@ -59,14 +61,17 @@ window.PRESETS = {
     // Standard: bildet over hele flisen, og navnet under i håndskrift.
     text: { position: 'bottom', font: 'script', size: 0.1, ornament: true, shade: 0.9 },
     edge: 'full',
+    studio: true,
     ui: { upload: 'Last opp familiebilde eller portrett', nameHeading: 'Navn eller tekst (valgfritt)', name: 'f.eks. Familien Myhr', sub: 'f.eks. Sommeren 2026' },
   },
 };
 
-// Kant: 'full' betyr ingen vignett, bildet dekker hele flisen.
+// Kant: 'full' betyr ingen vignett, bildet dekker hele flisen. 'studio' har heller
+// ingen vignett: bildet er allerede uten bakgrunn (gjennomsiktig = sort lakk).
 window.presetParams = function (preset, edge) {
   const p = { ...preset.params };
-  if ((edge || preset.edge) === 'full') p.bgMode = 'none';
+  const e = edge || preset.edge;
+  if (e === 'full' || e === 'studio') p.bgMode = 'none';
   return p;
 };
 
@@ -586,6 +591,8 @@ window.presetParams = function (preset, edge) {
 //   data-preset     hund | hytte
 //   data-variants   JSON: [{ "id": 123, "title": "...", "price": "399,00 kr", "available": true }]
 //   data-cart-url   hvor kunden sendes etter "Legg i handlekurv" (standard: /cart)
+//   data-api        bildetjenesten (worker/bilflis). Gir valget «Studio – sort bakgrunn»
+//                   på motiv med `studio: true`, der bakgrunnen fjernes med BiRefNet.
 (function () {
   'use strict';
 
@@ -594,6 +601,8 @@ window.presetParams = function (preset, edge) {
   const PROOF_SIZE = 1000;      // størrelse på forhåndsvisningsbildet som følger ordren
   const SHOP_FONTS = ['playfair', 'cinzel', 'script'];
   const FONT_NAMES = { playfair: 'Klassisk', cinzel: 'Romersk', script: 'Håndskrift' };
+  const EDGE_NAMES = { full: 'Bildet over hele flisen', soft: 'Myk mørk kant', studio: 'Studio – sort bakgrunn' };
+  const CUTOUT_MAX = 2048;      // bildet krympes til maks dette før bakgrunnsfjerning
 
   const h = (tag, attrs = {}, ...kids) => {
     const el = document.createElement(tag);
@@ -608,6 +617,20 @@ window.presetParams = function (preset, edge) {
 
   const toBlob = (canvas, type, q) => new Promise((r) => canvas.toBlob(r, type, q));
 
+  // Område (andel 0..1 av bildet) der motivet er, ut fra gjennomsiktigheten i utklippet
+  function subjectBox(img) {
+    const w = img.naturalWidth, hgt = img.naturalHeight, k = Math.min(1, 256 / Math.max(w, hgt));
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(hgt * k));
+    const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.drawImage(img, 0, 0, c.width, c.height);
+    const d = ctx.getImageData(0, 0, c.width, c.height).data;
+    let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+      if (d[(y * c.width + x) * 4 + 3] > 96) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    if (x1 < 0) return null;
+    return { x0: x0 / c.width, y0: y0 / c.height, x1: (x1 + 1) / c.width, y1: (y1 + 1) / c.height };
+  }
+
   class FlisEditor {
     constructor(root) {
       this.root = root;
@@ -616,6 +639,8 @@ window.presetParams = function (preset, edge) {
       this.variants = JSON.parse(root.dataset.variants || '[]');
       this.variantId = (this.variants.find((v) => v.available) || this.variants[0] || {}).id;
       this.cartUrl = root.dataset.cartUrl || '/cart';
+      this.api = (root.dataset.api || '').replace(/\/+$/, '');
+      this.cut = null;              // { src: originalbildet, img: bildet uten bakgrunn, blob }
       this.img = null;
       this.file = null;
       this.view = { zoom: 1, cx: 0.5, cy: 0.5 };
@@ -656,9 +681,11 @@ window.presetParams = function (preset, edge) {
         h('button', { type: 'button', class: 'fe-btn fe-small', onclick: () => this.fileInput.click() }, 'Bytt bilde'));
       this.hint = h('p', { class: 'fe-hint', hidden: true }, 'Dra i bildet for å flytte det. Klyp eller bruk + og − for å zoome.');
 
-      // Kant: myk mørk kant eller bildet over hele flisen
-      this.edgeButtons = [['full', 'Bildet over hele flisen'], ['soft', 'Myk mørk kant']].map(([v, label]) =>
-        h('button', { type: 'button', class: 'fe-chip', 'data-v': v, onclick: () => this.setEdge(v) }, label));
+      // Kant: bildet over hele flisen, myk mørk kant, eller studio (bakgrunnen fjernes)
+      const edges = ['full', 'soft'].concat(this.preset.studio && this.api ? ['studio'] : []);
+      this.edgeButtons = edges.map((v) =>
+        h('button', { type: 'button', class: 'fe-chip', 'data-v': v, onclick: () => this.setEdge(v) }, EDGE_NAMES[v]));
+      this.busy = h('div', { class: 'fe-busy', hidden: true }, h('span', { class: 'bf-spinner' }), h('span', {}, 'Fjerner bakgrunnen …'));
       this.edgeRow = h('div', { class: 'fe-row', hidden: true }, this.edgeButtons);
 
       // Tekst
@@ -685,6 +712,7 @@ window.presetParams = function (preset, edge) {
       this.addBtn = h('button', { type: 'button', class: 'fe-add', onclick: () => this.addToCart() });
       this.msg = h('p', { class: 'fe-msg', role: 'status' });
 
+      this.tile.append(this.busy);
       r.append(...[
         this.fileInput,
         this.tile, this.tools, this.hint, this.edgeRow,
@@ -717,6 +745,7 @@ window.presetParams = function (preset, edge) {
       }
       this.img = img;
       this.file = file;
+      this.cut = null;
       const fz = EngraveCrop.fitZoom(img);
       this.minZoom = Math.min(0.5, fz * 0.8);
       this.fitZoomValue = fz;
@@ -730,6 +759,58 @@ window.presetParams = function (preset, edge) {
       this.zoomRange.min = this.zoomMin.toFixed(3);
       this.afterView();
       this.updateButton();
+      if (this.edge === 'studio') {
+        if (await this.makeCutout()) { this.frameSubject(); this.afterView(); }
+        else { this.edge = this.preset.edge || 'soft'; this.syncEdge(); this.schedule(); }
+      }
+    }
+
+    // Fjerner bakgrunnen via bildetjenesten (BiRefNet). Bildet krympes først, men
+    // beholder proporsjonene, så utsnittet (zoom/cx/cy) passer for begge bildene.
+    async makeCutout() {
+      if (!this.img || !this.api) return false;
+      if (this.cut && this.cut.src === this.img) return true;
+      if (this.cutting) return this.cutting;
+      const src = this.img;
+      this.busy.hidden = false; this.msg.textContent = '';
+      this.cutting = (async () => {
+        try {
+          const w = src.naturalWidth, hgt = src.naturalHeight, k = Math.min(1, CUTOUT_MAX / Math.max(w, hgt));
+          const c = document.createElement('canvas');
+          c.width = Math.round(w * k); c.height = Math.round(hgt * k);
+          const ctx = c.getContext('2d'); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(src, 0, 0, c.width, c.height);
+          const fd = new FormData();
+          fd.append('photo', await toBlob(c, 'image/jpeg', 0.92), 'bilde.jpg');
+          const resp = await fetch(this.api + '/cutout', { method: 'POST', body: fd });
+          if (!resp.ok) {
+            let err = ''; try { err = (await resp.json()).error || ''; } catch (e) { /* ignorer */ }
+            throw new Error(err || `Bildetjenesten svarte ${resp.status}`);
+          }
+          const blob = await resp.blob();
+          const img = new Image(); img.src = URL.createObjectURL(blob); await img.decode();
+          if (src !== this.img) return false;                       // kunden har byttet bilde i mellomtiden
+          this.cut = { src, img, blob, box: subjectBox(img) };
+          return true;
+        } catch (e) {
+          console.error(e);
+          this.msg.textContent = `${e.message || 'Klarte ikke å fjerne bakgrunnen.'} Velg «Myk mørk kant» i stedet, eller prøv igjen.`;
+          return false;
+        } finally {
+          this.busy.hidden = true; this.cutting = null;
+        }
+      })();
+      return this.cutting;
+    }
+
+    frameSubject() {
+      const box = this.cut && this.cut.src === this.img && this.cut.box;
+      if (!box) return;
+      const w = this.img.naturalWidth, hgt = this.img.naturalHeight;
+      const bw = (box.x1 - box.x0) * w, bh = (box.y1 - box.y0) * hgt;
+      const side = Math.max(bw, bh) * 1.14;                           // litt luft rundt motivet
+      this.view.zoom = Math.max(this.minZoom, Math.min(4, Math.min(w, hgt) / side));
+      this.view.cx = (box.x0 + box.x1) / 2;
+      this.view.cy = (box.y0 + box.y1) / 2;
     }
 
     fit() {
@@ -799,8 +880,17 @@ window.presetParams = function (preset, edge) {
     }
 
     // ---------- Kant ----------
-    setEdge(v) {
+    async setEdge(v) {
+      if (v === 'studio' && this.img) {
+        for (const b of this.edgeButtons) b.disabled = true;
+        const ok = await this.makeCutout();
+        for (const b of this.edgeButtons) b.disabled = false;
+        if (!ok) { this.syncEdge(); return; }
+      }
+      const firstStudio = v === 'studio' && this.edge !== 'studio';
       this.edge = v;
+      // Studio: ramm inn dyret automatisk (stort og midt i ruten), med litt luft rundt
+      if (firstStudio) this.frameSubject();
       // Hele flisen: sørg for at bildet dekker hele ruten (ingen sorte felt).
       if (v === 'full' && this.img && this.view.zoom < 1) this.view.zoom = 1;
       this.zoomRange.min = this.zoomMin.toFixed(3);
@@ -833,7 +923,8 @@ window.presetParams = function (preset, edge) {
     }
 
     renderGray(size) {
-      const src = EngraveCrop.cropTo(this.img, size, this.view);
+      const studio = this.edge === 'studio' && this.cut && this.cut.src === this.img;
+      const src = EngraveCrop.cropTo(studio ? this.cut.img : this.img, size, this.view);
       const g = Engrave.process(src, size, window.presetParams(this.preset, this.edge), this.preset.target, size / 700);
       EngraveText.apply(g, size, this.text);
       return g;
@@ -893,7 +984,7 @@ window.presetParams = function (preset, edge) {
         fd.append('id', this.variantId);
         fd.append('quantity', 1);
         fd.append('properties[Motiv]', this.preset.label);
-        fd.append('properties[Kant]', this.edge === 'full' ? 'Bildet over hele flisen' : 'Myk mørk kant');
+        fd.append('properties[Kant]', EDGE_NAMES[this.edge] || EDGE_NAMES.soft);
         if (r.text.name) fd.append('properties[Navn]', r.text.name);
         if (r.text.subtitle) fd.append('properties[Undertekst]', r.text.subtitle);
         if (r.text.enabled) {
@@ -901,6 +992,8 @@ window.presetParams = function (preset, edge) {
         }
         fd.append('properties[Forhåndsvisning]', await this.proofFile());
         fd.append('properties[_Originalbilde]', await this.originalFile());
+        // Studio: bildet uten bakgrunn følger med, så admin-verktøyet kan åpne det direkte
+        if (this.edge === 'studio' && this.cut) fd.append('properties[_Utklipp]', new File([this.cut.blob], 'utklipp-uten-bakgrunn.png', { type: 'image/png' }));
         fd.append('properties[_Oppskrift]', JSON.stringify(r));
 
         const root = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/';

@@ -8,6 +8,9 @@
 // Endepunkter:
 //   GET  /status            -> { remaining, perDay }
 //   POST /generate          multipart: style=stil1|stil2, photo=<bilde>  -> text/event-stream
+//   POST /cutout            multipart: photo=<bilde>  -> image/png med gjennomsiktig bakgrunn
+//                           (BiRefNet hos fal.ai, secret FAL_KEY). Brukes av studio-varianten
+//                           på dyre- og portrettflisene. Egen, rausere kvote (koster øre).
 
 export const STYLES = {
   stil1: {
@@ -60,10 +63,13 @@ const store = (env) => env.LIMITS || {
 const today = () => new Date().toISOString().slice(0, 10);
 const ipOf = (req) => req.headers.get('CF-Connecting-IP') || req.headers.get('X-Forwarded-For') || 'ukjent';
 
-async function quota(env, req) {
+async function quota(env, req, kind = 'gen') {
   const kv = store(env), d = today(), ip = ipOf(req);
-  const perIp = +(env.MAX_PER_IP || 3), perDay = +(env.MAX_PER_DAY || 60);
-  const ipKey = `ip:${d}:${ip}`, dayKey = `day:${d}`;
+  const cut = kind === 'cut';
+  const perIp = +((cut ? env.MAX_CUTOUT_PER_IP : env.MAX_PER_IP) || (cut ? 20 : 3));
+  const perDay = +((cut ? env.MAX_CUTOUT_PER_DAY : env.MAX_PER_DAY) || (cut ? 400 : 60));
+  const pre = cut ? 'cut:' : '';
+  const ipKey = `${pre}ip:${d}:${ip}`, dayKey = `${pre}day:${d}`;
   const used = +(await kv.get(ipKey) || 0), total = +(await kv.get(dayKey) || 0);
   return { kv, ipKey, dayKey, used, total, perIp, perDay, remaining: Math.max(0, Math.min(perIp - used, perDay - total)) };
 }
@@ -135,6 +141,46 @@ async function generate(req, env, h) {
   });
 }
 
+// ---------- Bakgrunnsfjerning (BiRefNet hos fal.ai) ----------
+function base64(buf) {
+  const bytes = new Uint8Array(buf); let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+async function cutout(req, env, h) {
+  if (!env.FAL_KEY) return json({ error: 'Serveren mangler nøkkel for bakgrunnsfjerning.' }, 500, h);
+  let form;
+  try { form = await req.formData(); } catch (e) { return json({ error: 'Ugyldig forespørsel.' }, 400, h); }
+  const photo = form.get('photo');
+  if (!photo || typeof photo === 'string' || !/^image\//.test(photo.type)) return json({ error: 'Last opp et bilde.' }, 400, h);
+  if (photo.size > MAX_PHOTO_BYTES) return json({ error: 'Bildet er for stort (maks 10 MB).' }, 413, h);
+  const q = await quota(env, req, 'cut');
+  if (q.remaining <= 0) return json({ error: 'Du har brukt opp forsøkene med studio-bakgrunn for i dag. Prøv igjen i morgen.' }, 429, { ...h, 'X-Remaining': '0' });
+  await bump(q, +1);
+  const resp = await fetch('https://fal.run/fal-ai/birefnet/v2', {
+    method: 'POST',
+    headers: { Authorization: `Key ${env.FAL_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      image_url: `data:${photo.type};base64,${base64(await photo.arrayBuffer())}`,
+      model: env.CUTOUT_MODEL || 'General Use (Light)', operating_resolution: '1024x1024',
+      output_format: 'png', refine_foreground: true, sync_mode: true,
+    }),
+  });
+  let out = null;
+  try { out = await resp.json(); } catch (e) { /* ignorer */ }
+  const url = out && out.image && out.image.url;
+  if (!resp.ok || !url) {
+    await bump({ ...q, used: q.used + 1, total: q.total + 1 }, -1);   // gi forsøket tilbake
+    console.log('fal-feil', resp.status, JSON.stringify(out).slice(0, 300));
+    return json({ error: 'Bakgrunnen kunne ikke fjernes akkurat nå. Prøv igjen om litt.' }, 502, { ...h, 'X-Remaining': String(q.remaining) });
+  }
+  // sync_mode gir bildet direkte som data-URI; ellers hentes det fra fal sin CDN
+  let png;
+  if (url.startsWith('data:')) png = Uint8Array.from(atob(url.split(',', 2)[1]), (c) => c.charCodeAt(0));
+  else png = new Uint8Array(await (await fetch(url)).arrayBuffer());
+  return new Response(png, { status: 200, headers: { ...h, 'Content-Type': 'image/png', 'Cache-Control': 'no-store', 'X-Remaining': String(q.remaining - 1) } });
+}
+
 export default {
   async fetch(req, env) {
     const { ok, headers: h } = cors(env, req);
@@ -147,6 +193,7 @@ export default {
         return json({ remaining: q.remaining, perDay: q.perIp, styles: Object.fromEntries(Object.entries(STYLES).map(([k, s]) => [k, s.label])) }, 200, h);
       }
       if (req.method === 'POST' && path === '/generate') return await generate(req, env, h);
+      if (req.method === 'POST' && path === '/cutout') return await cutout(req, env, h);
       return json({ error: 'Ikke funnet.' }, 404, h);
     } catch (e) {
       console.log('Feil', e && e.stack || e);
